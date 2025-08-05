@@ -1,0 +1,109 @@
+# 仿照960h的配置文件
+# 注意 label 中, “+” 的 index 是 3 (所有 unknow 的 token 都是 3), 因此“|” 的 index 是 4, “E” 的 index 是 5
+# fairseq/fairseq/data/dictionary.py
+#   self.bos_index = self.add_symbol("<s>")   # 0 
+#   self.pad_index = self.add_symbol("<pad>")   # 1
+#   self.eos_index = self.add_symbol("</s>")   # 2
+#   self.unk_index = self.add_symbol("<unk>")   # 3
+
+common:
+  fp16: true
+  log_format: json
+  log_interval: 200
+  # empty_cache_freq: 100
+  tensorboard_logdir: ./tensorboard_logs
+  user_dir: /mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar
+
+checkpoint:
+  # 是否每个epoch保存一次模型, true 则只保存 best 和 last 模型
+  no_epoch_checkpoints: true
+  best_checkpoint_metric: wer
+  # 从已经fine-tune的模型继续训练, 重置优化器状态
+  finetune_from_model: /mnt/users/hccl.local/lmeng/workspaces/overlapASR/egs_wav2vec/models/weights/wav2vec_large_960h.pt
+  # 从已经fine-tune的模型继续训练, 保持优化器状态等
+  # restore_file: /mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/outputs/2023-10-25/16-41-04/checkpoints/checkpoint_best.pt
+  
+  # save_interval_updates: 1000
+  # keep_interval_updates: 5
+  # keep_best_checkpoints: 5
+
+task:
+  _name: audio_sidecar_finetuning
+  # data: /mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/datasets/Libri2Mix_wav16k_max     # Libri2Mix: 两个说话人
+  data: /mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/datasets/Libri3Mix_wav16k_max     # Libri3Mix: 三个说话人
+  normalize: false
+  labels: ltr
+
+dataset:
+  num_workers: 16
+  max_tokens: 1448000   # 8700000 for 2 gpus, 5000000 for 4 gpus, 3200000 for 8 gpus, 1448000 for 12 gpus, 3880000 for 6 gpus
+  skip_invalid_size_inputs_valid_test: true
+  train_subset: train_clean
+  valid_subset: test_clean
+  # gen_subset: test_clean
+  # validate_interval_updates: 200
+
+distributed_training:
+  ddp_backend: legacy_ddp
+  distributed_world_size: 4 # gpu num
+
+optimization:
+  # max_update: 80000
+  max_update: 100000
+  lr: [0.0003]
+  sentence_avg: true
+  update_freq: [6]
+
+optimizer:
+  _name: adam
+  adam_betas: (0.9,0.98)
+  adam_eps: 1e-08
+
+lr_scheduler:
+  _name: tri_stage
+  phase_ratio: [0.1, 0.4, 0.5]
+  final_lr_scale: 0.05
+
+criterion:
+  _name: ctc_sidecar
+  zero_infinity: true
+
+
+model:
+  _name: wav2vec_sidecar_ctc
+  w2v_path: /mnt/users/hccl.local/lmeng/workspaces/overlapASR/egs_wav2vec/models/weights/wav2vec_large.pt
+  # sidecar_path: "none"
+  apply_mask: true
+  mask_prob: 0.5
+  mask_channel_prob: 0.2
+  mask_channel_length: 64
+  layerdrop: 0.3
+  activation_dropout: 0.1
+  feature_grad_mult: 0.0
+
+  ########### 一些针对ovlp的自定义参数 ###########  
+  
+  num_spks: 3                       # 说话人数量，默认为2 ！！！同时注意data的设置！！！
+  freeze_setting: 1              # If 0, finetune整个网络；if 1，只训练 sidecar, 冻结网络其他部分参数；if 2，训练 sidecar 和分类器。默认为1
+
+  # sidecar相关参数
+  sidecar_loc: 1                  # 插入分离器的位置, 从 0 开始计数，直到11；如果为-1，则插在所有TF blocks之前，-2则不插入
+  sep_B: 128                        # default 128
+  sep_X: 8                          # default 8
+  sep_R: 3                          # default 3
+
+  jsonl_file: false                  # MUST be true if using recon_loss or diari_loss
+
+  # 重建loss相关
+  specaug_strategy: "only_mix"        # "only_mix" 只对混合语音mask; or "together" 对 mix, s1, s2都mask
+  recon_loss_type: "none"             # 重建loss类型, 'none', or 'mse' or 'sisnr', 默认为none
+  recon_weight: 0.1                   # 重建loss所占权重, 默认为1, 只有当 'recon_loss_type' 不为 'none' 时才有用
+
+  # diarization loss 相关
+  diari_loss_type: "none"               # diarization loss类型, 'none', or 'on_mask' or 'on_mask_2d' or 'on_emb' or 'on_emb_2d' 默认为none
+  diari_net_kernel: 1
+  diari_weight: 0.01                    # diarization loss所占权重, 默认为1, 只有当 'diari_loss_type' 不为 'none' 时才有用
+
+
+
+# export CUDA_VISIBLE_DEVICES=0,1,2,3; python hydra_train.py --config-dir /mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/config --config-name ovlp_libri2mix_w2v.yaml

@@ -1,0 +1,2 @@
+/mnt/users/hccl.local/lmeng/workspaces/overlapASR/data/Libri2Mix/wav16k/max
+train-360/mix_clean/5239-32139-0047_3654-171138-0057.wav	434240              # 会CUDA OOM报错

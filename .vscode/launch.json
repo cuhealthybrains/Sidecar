@@ -1,0 +1,65 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Python: sidecar_finetune",
+            "type": "python",
+            "justMyCode": false,
+            "cwd": "/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar",
+            "python": "/mnt/users/hccl.local/lmeng/programfiles/anaconda3/envs/sidecar/bin/python",
+            "request": "launch",
+            "program": "hydra_train.py",
+            "console": "integratedTerminal",
+            "args": [
+                // "distributed_training.distributed_port=5830",
+                // "task.data=/data/lmeng/workspaces/overlapASR/egs_wav2vec/data/Libri2Mix_wav16k_max",
+                // "model.w2v_path=/data/lmeng/workspaces/overlapASR/egs_wav2vec/models/weights/libri960_big.pt",
+                // "+model.sidecar_loc=6",
+                // "checkpoint.finetune_from_model=/data/lmeng/workspaces/overlapASR/egs_wav2vec/models/weights/wav2vec_big_960h.pt",
+                "--config-dir",
+                "/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/config",
+                "--config-name",
+                "ovlp_libri3mix_w2v.yaml",
+                // "model.diari_loss_type='on_emb_2d'"
+                // "ovlp_tf.yaml",
+            ],
+            "env": {
+                "CUDA_VISIBLE_DEVICES": "1",
+                // "NUMEXPR_MAX_THREADS": "8",
+            }
+        },
+
+        {
+            "name": "Python: sidecar_infer",
+            "type": "python",
+            "justMyCode": false,
+            "cwd": "/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar",
+            "python": "/mnt/users/hccl.local/lmeng/programfiles/anaconda3/envs/sidecar/bin/python",
+            "request": "launch",
+            "program": "infer.py",
+            "console": "integratedTerminal",
+            "args": [
+                "--config-path",
+                "/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/config",
+                "--config-name",
+                "infer.yaml",
+                "common_eval.results_path=./outputs/decode",
+                "+task.data=/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/datasets/LibriSpeech",
+                "dataset.gen_subset=dev_clean",
+                // "+task.data=/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/datasets/Libri2Mix_wav16k_max",
+                // "dataset.gen_subset=test_clean",
+                // "+task.data=/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/datasets/LibriSpeechMix-2spkr",
+                // "dataset.gen_subset=visual",
+                "common_eval.path=/mnt/users/hccl.local/lmeng/workspaces/overlapASR/sidecar/sidecar/outputs/w2v-large/2023-11-04 8.55/23-21-18/checkpoints/checkpoint_best.pt",
+                
+            ],
+            "env": {
+                "CUDA_VISIBLE_DEVICES": "2",
+                // "NUMEXPR_MAX_THREADS": "8",
+            }
+        },
+    ]
+}
